@@ -1,0 +1,350 @@
+{
+  "name": "Create Personal Event + Confirm",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "summary"
+            },
+            {
+              "name": "start"
+            },
+            {
+              "name": "end"
+            },
+            {
+              "name": "chat_id"
+            },
+            {
+              "name": "language"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -48,
+        -128
+      ],
+      "id": "a3f3fc4f-2a9a-4f2e-a27d-d9ca7ca30ffb",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_PERSONAL_CALENDAR_ID",
+          "mode": "id"
+        },
+        "start": "={{ $('When Executed by Another Workflow').first().json.start }}",
+        "end": "={{ $('When Executed by Another Workflow').first().json.end }}",
+        "additionalFields": {
+          "summary": "={{ $('When Executed by Another Workflow').first().json.summary }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        864,
+        -272
+      ],
+      "id": "c3ceb86f-89a5-4728-ba77-dc2f167990e6",
+      "name": "Create an event"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('When Executed by Another Workflow').first().json.chat_id }}",
+        "text": "=\n{{ (() => {\n  const lang = $('When Executed by Another Workflow').first().json.language || 'en';\n\n  const title = $json.summary;\n  const date = DateTime.fromISO($json.start.dateTime).setZone('Europe/Vienna').toFormat('dd.MM.yyyy');\n  const start = DateTime.fromISO($json.start.dateTime).setZone('Europe/Vienna').toFormat('HH:mm');\n  const end = DateTime.fromISO($json.end.dateTime).setZone('Europe/Vienna').toFormat('HH:mm');\n\n  if (lang === 'ar') {\n    return '✅ تم إضافة الموعد بنجاح!\\n\\n' +\n      '📝 الموعد: ' + title + '\\n' +\n      '📅 التاريخ: ' + date + '\\n' +\n      '🕛 من الساعة: ' + start + '\\n' +\n      '🕐 إلى الساعة: ' + end + '\\n\\n' +\n      '📌 تم حفظ الموعد في Google Calendar.';\n  }\n\n  if (lang === 'de') {\n    return '✅ Termin erfolgreich erstellt!\\n\\n' +\n      '📝 Termin: ' + title + '\\n' +\n      '📅 Datum: ' + date + '\\n' +\n      '🕛 Von: ' + start + '\\n' +\n      '🕐 Bis: ' + end + '\\n\\n' +\n      '📌 Der Termin wurde in Google Calendar gespeichert.';\n  }\n\n  return '✅ Event created successfully!\\n\\n' +\n    '📝 Event: ' + title + '\\n' +\n    '📅 Date: ' + date + '\\n' +\n    '🕛 From: ' + start + '\\n' +\n    '🕐 To: ' + end + '\\n\\n' +\n    '📌 The event was saved to Google Calendar.';\n})() }}\n",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1104,
+        -272
+      ],
+      "id": "29e88b00-f108-440c-8e6d-2f8b4d874437",
+      "name": "Send a text message"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "={{ $('When Executed by Another Workflow').first().json.chat_id }}",
+        "message": "=\n{{ (() => {\n  const lang = $('When Executed by Another Workflow').first().json.language || 'en';\n\n  const title = $json.summary;\n  const date = DateTime.fromISO($json.start).setZone('Europe/Vienna').toFormat('dd.MM.yyyy');\n  const start = DateTime.fromISO($json.start).setZone('Europe/Vienna').toFormat('HH:mm');\n  const end = DateTime.fromISO($json.end).setZone('Europe/Vienna').toFormat('HH:mm');\n\n  if (lang === 'ar') {\n    return '📅 طلب إضافة موعد جديد\\n\\n' +\n      '📝 الموعد: ' + title + '\\n' +\n      '📅 التاريخ: ' + date + '\\n' +\n      '🕒 من الساعة: ' + start + '\\n' +\n      '🕓 إلى الساعة: ' + end + '\\n\\n' +\n      'هل توافق على إضافة هذا الموعد إلى تقويمك الشخصي؟';\n  }\n\n  if (lang === 'de') {\n    return '📅 Neuen Termin hinzufügen\\n\\n' +\n      '📝 Termin: ' + title + '\\n' +\n      '📅 Datum: ' + date + '\\n' +\n      '🕒 Von: ' + start + '\\n' +\n      '🕓 Bis: ' + end + '\\n\\n' +\n      'Möchtest du diesen Termin zu deinem persönlichen Kalender hinzufügen?';\n  }\n\n  return '📅 Add New Event\\n\\n' +\n    '📝 Event: ' + title + '\\n' +\n    '📅 Date: ' + date + '\\n' +\n    '🕒 From: ' + start + '\\n' +\n    '🕓 To: ' + end + '\\n\\n' +\n    'Do you want to add this event to your personal calendar?';\n})() }}\n",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "=\n{{ $('When Executed by Another Workflow').first().json.language === 'ar'\n  ? '✅ تأكيد الموعد'\n  : $('When Executed by Another Workflow').first().json.language === 'de'\n  ? '✅ Termin bestätigen'\n  : '✅ Confirm event' }}\n",
+            "disapproveLabel": "=\n{{ $('When Executed by Another Workflow').first().json.language === 'ar'\n  ? '❌ إلغاء الموعد'\n  : $('When Executed by Another Workflow').first().json.language === 'de'\n  ? '❌ Termin abbrechen'\n  : '❌ Cancel event' }}\n"
+          }
+        },
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        352,
+        -256
+      ],
+      "id": "9e2cae6c-4436-4f7e-b23f-8e682095eefe",
+      "name": "Send message and wait for response"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "04b9168c-423d-47c0-82d0-00e461e3a8f3",
+              "leftValue": "={{ Boolean(\n  $json.summary?.trim() &&\n  $json.start &&\n  $json.end &&\n  String($json.chat_id) === 'YOUR_TELEGRAM_CHAT_ID' &&\n  DateTime.fromISO($json.start).isValid &&\n  DateTime.fromISO($json.end).isValid &&\n  /(?:Z|[+-]\\d{2}:\\d{2})$/.test($json.start) &&\n  /(?:Z|[+-]\\d{2}:\\d{2})$/.test($json.end) &&\n  DateTime.fromISO($json.end).toMillis() >\n  DateTime.fromISO($json.start).toMillis() &&\n  DateTime.fromISO($json.start, {setZone: true}).offset ===\n  DateTime.fromISO($json.start).setZone('Europe/Vienna').offset &&\n  DateTime.fromISO($json.end, {setZone: true}).offset ===\n  DateTime.fromISO($json.end).setZone('Europe/Vienna').offset\n) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        144,
+        -128
+      ],
+      "id": "c51c1d6c-9b5e-4c24-b71d-bc6ea0711d11",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "0378e6ea-de6a-4973-9338-fa9307245476",
+              "leftValue": "={{ $json.data?.approved === true || $json.approved === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        560,
+        -256
+      ],
+      "id": "f6f0508a-d6fd-49d7-8e19-8cce24b61003",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9cf4b9be-9a4c-41eb-952a-7b148226925c",
+              "name": "status",
+              "value": "invalid",
+              "type": "string"
+            },
+            {
+              "id": "6eb60e8f-a0fe-4cf0-9d51-7f5be06c7312",
+              "name": "message",
+              "value": "Invalid calendar event data. No event was created.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        368,
+        64
+      ],
+      "id": "c97a5e21-cef0-4578-a8b8-614613dbe6f5",
+      "name": "Set: invalid"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "542a69f5-c35b-4d46-bb3d-7daa2eb7a1a9",
+              "name": "status",
+              "value": "cancelled",
+              "type": "string"
+            },
+            {
+              "id": "3f7ceaf5-bac3-4a05-a415-cebfec781081",
+              "name": "message",
+              "value": "User rejected the event. No calendar event was created.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        608,
+        80
+      ],
+      "id": "18cec356-59ef-482d-b3b8-1abe13827c3f",
+      "name": "Set: cancelled"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a49b3c34-6c19-4140-b31b-69d07f64d0c0",
+              "name": "status",
+              "value": "created",
+              "type": "string"
+            },
+            {
+              "id": "0b4eead3-e55a-4df3-a1f0-625efa76d67a",
+              "name": "message",
+              "value": "Calendar event created successfully and confirmation sent.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1360,
+        -272
+      ],
+      "id": "b94056cd-c5b2-4960-99e5-9e96004ccdd5",
+      "name": "Set: created"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an event": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message": {
+      "main": [
+        [
+          {
+            "node": "Set: created",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send message and wait for response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set: invalid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message and wait for response": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Create an event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set: cancelled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "timezone": "Europe/Vienna",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "nodeGroups": [],
+  "id": "PortfolioFlow002",
+  "tags": []
+}

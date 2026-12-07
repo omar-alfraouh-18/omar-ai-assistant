@@ -1,0 +1,406 @@
+{
+  "name": "Delete Personal Event + Confirm",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "event_id"
+            },
+            {
+              "name": "chat_id"
+            },
+            {
+              "name": "language"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -80,
+        -272
+      ],
+      "id": "1e6a5afe-016c-4c94-849a-3d61c5155b1f",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "5866c762-e7d9-4ad5-bbef-745abc263132",
+              "leftValue": "={{ Boolean(\n  typeof $json.event_id === 'string' &&\n  $json.event_id.trim().length > 0 &&\n  String($json.chat_id) === 'YOUR_TELEGRAM_CHAT_ID'\n) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        128,
+        -256
+      ],
+      "id": "6a648a74-2e8b-4e12-80dd-2384c913448c",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_PERSONAL_CALENDAR_ID",
+          "mode": "id"
+        },
+        "eventId": "={{ $json.event_id }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        384,
+        -272
+      ],
+      "id": "a9df6db5-3d5d-47ca-be2a-b7d27d99a3ab",
+      "name": "Get an event",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "={{ $('When Executed by Another Workflow').first().json.chat_id }}",
+        "message": "=\n{{ (() => {\n  const lang = $('When Executed by Another Workflow').first().json.language || 'en';\n\n  const title = $json.summary || 'Untitled';\n  const eventStart = $json.start.dateTime || $json.start.date;\n\n  const date = DateTime.fromISO(eventStart)\n    .setZone('Europe/Vienna')\n    .toFormat('dd.MM.yyyy');\n\n  const start = DateTime.fromISO(eventStart)\n    .setZone('Europe/Vienna')\n    .toFormat('HH:mm');\n\n  if (lang === 'ar') {\n    return '🗑️ طلب حذف موعد\\n\\n' +\n      '📝 الموعد: ' + title + '\\n' +\n      '📅 التاريخ: ' + date + '\\n' +\n      '🕒 البداية: ' + start + '\\n\\n' +\n      '⚠️ هل أنت متأكد من حذف هذا الموعد من تقويمك الشخصي؟';\n  }\n\n  if (lang === 'de') {\n    return '🗑️ Termin löschen\\n\\n' +\n      '📝 Termin: ' + title + '\\n' +\n      '📅 Datum: ' + date + '\\n' +\n      '🕒 Beginn: ' + start + '\\n\\n' +\n      '⚠️ Möchtest du diesen Termin wirklich aus deinem persönlichen Kalender löschen?';\n  }\n\n  return '🗑️ Delete Event\\n\\n' +\n    '📝 Event: ' + title + '\\n' +\n    '📅 Date: ' + date + '\\n' +\n    '🕒 Start: ' + start + '\\n\\n' +\n    '⚠️ Are you sure you want to delete this event from your personal calendar?';\n})() }}\n",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "=\n{{ $('When Executed by Another Workflow').first().json.language === 'ar'\n  ? '🗑️ تأكيد الحذف'\n  : $('When Executed by Another Workflow').first().json.language === 'de'\n  ? '🗑️ Löschen bestätigen'\n  : '🗑️ Confirm deletion' }}\n",
+            "disapproveLabel": "=\n{{ $('When Executed by Another Workflow').first().json.language === 'ar'\n  ? '❌ إلغاء الحذف'\n  : $('When Executed by Another Workflow').first().json.language === 'de'\n  ? '❌ Abbrechen'\n  : '❌ Cancel deletion' }}\n"
+          }
+        },
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        704,
+        -384
+      ],
+      "id": "b9567224-c767-4a3f-949f-f2bff47d3b81",
+      "name": "Send message and wait for response"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "21c1d7e6-fa87-4814-99a3-530afa588ff8",
+              "leftValue": "={{ $json.data?.approved === true || $json.approved === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        928,
+        -384
+      ],
+      "id": "8faf9675-7676-4cc7-9e9d-941eaed9a710",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f8a8a23e-3829-4ac0-8aea-9df2800a9846",
+              "name": "status",
+              "value": "cancelled",
+              "type": "string"
+            },
+            {
+              "id": "ac4fd047-913e-4797-8b39-1e1805a5dfd9",
+              "name": "message",
+              "value": "User rejected deletion. No calendar event was deleted.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1152,
+        -144
+      ],
+      "id": "29609a6e-cb64-4635-816a-caea8c8bd32e",
+      "name": "cancelled"
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_PERSONAL_CALENDAR_ID",
+          "mode": "id"
+        },
+        "eventId": "={{ $('When Executed by Another Workflow').first().json.event_id }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        1152,
+        -480
+      ],
+      "id": "e1283fde-f0a9-4f15-93b9-08ed64017074",
+      "name": "Delete an event"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('When Executed by Another Workflow').first().json.chat_id }}",
+        "text": "=\n{{ (() => {\n  const lang = $('When Executed by Another Workflow').first().json.language || 'en';\n\n  const title = $('Get an event').first().json.summary;\n\n  if (lang === 'ar') {\n    return '✅ تم حذف الموعد بنجاح!\\n\\n' +\n      '📝 الموعد: ' + (title || 'بدون عنوان') + '\\n\\n' +\n      '🗑️ تم حذف الموعد من تقويمك الشخصي.';\n  }\n\n  if (lang === 'de') {\n    return '✅ Termin erfolgreich gelöscht!\\n\\n' +\n      '📝 Termin: ' + (title || 'Ohne Titel') + '\\n\\n' +\n      '🗑️ Der Termin wurde aus deinem persönlichen Kalender gelöscht.';\n  }\n\n  return '✅ Event deleted successfully!\\n\\n' +\n    '📝 Event: ' + (title || 'Untitled') + '\\n\\n' +\n    '🗑️ The event was deleted from your personal calendar.';\n})() }}\n",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1376,
+        -480
+      ],
+      "id": "82e92ca8-4141-4546-b1bf-54b43b936bce",
+      "name": "Send a text message"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ac91ea83-f2bc-4d0d-8fbc-66314fc54543",
+              "name": "status",
+              "value": "deleted",
+              "type": "string"
+            },
+            {
+              "id": "38eb4e14-4106-4b6d-add9-9b067b1525cd",
+              "name": "message",
+              "value": "Calendar event deleted successfully and Telegram confirmation sent.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1632,
+        -480
+      ],
+      "id": "465cb1dd-c24c-4e18-8848-50a160bb9b11",
+      "name": "deleted"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "24a9a87c-c9b4-4583-8587-ec6761876450",
+              "name": "status",
+              "value": "invalid",
+              "type": "string"
+            },
+            {
+              "id": "a436465e-f6b2-4c27-b20a-3c34447f0503",
+              "name": "message",
+              "value": "Invalid event ID or unauthorized chat. No event was deleted.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        160,
+        -16
+      ],
+      "id": "7147ca09-7e82-4e0f-9701-ca2eb0c5ebf9",
+      "name": "invalid"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "15d89b56-a72f-4766-a17d-fa09c07925c8",
+              "name": "status",
+              "value": "lookup_failed",
+              "type": "string"
+            },
+            {
+              "id": "554f7fb9-0475-4dc5-be9b-b90c7b2ecfaa",
+              "name": "message",
+              "value": "Could not retrieve the calendar event. No event was deleted.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        608,
+        -176
+      ],
+      "id": "a03b63e4-1553-4b06-95f2-94070a7cd07d",
+      "name": "lookup_failed"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Get an event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "invalid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get an event": {
+      "main": [
+        [
+          {
+            "node": "Send message and wait for response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "lookup_failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message and wait for response": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Delete an event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "cancelled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete an event": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message": {
+      "main": [
+        [
+          {
+            "node": "deleted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "id": "PortfolioFlow004",
+  "tags": []
+}

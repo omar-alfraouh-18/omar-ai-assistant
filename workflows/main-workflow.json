@@ -1,0 +1,763 @@
+{
+  "name": "Omar AI Assistant - Main",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Current date and time in Europe/Vienna: {{ $now.setZone('Europe/Vienna').toFormat('yyyy-MM-dd HH:mm') }}\nToday's date: {{ $now.setZone('Europe/Vienna').toFormat('yyyy-MM-dd') }}\nToday's weekday: {{ $now.setZone('Europe/Vienna').toFormat('cccc') }}\n\nTomorrow's date: {{ $now.setZone('Europe/Vienna').plus({ days: 1 }).toFormat('yyyy-MM-dd') }}\nTomorrow's weekday: {{ $now.setZone('Europe/Vienna').plus({ days: 1 }).toFormat('cccc') }}\n\nIMPORTANT:\nUse the exact date and weekday values above for today and tomorrow.\nCalendar timestamps ending in Z are UTC timestamps. Convert UTC event times to Europe/Vienna local time before answering.\nDo not display a UTC time as the local appointment time.\n\nUser message:\n{{ $json.message.text }}",
+        "options": {
+          "systemMessage": "=\nIMPORTANT FOR SCHEDULE QUESTIONS:\n\nWhen the user asks what they have on a specific day, today, tomorrow, or any date:\n\n- Always check ALL THREE calendar tools:\n  1. University calendar (unI)\n  2. Work Calendar - Read Shifts\n  3. Personal Calendar - Read Events\n\n- Determine the requested date using the Europe/Vienna timezone.\n- Always use the actual Gregorian calendar date to determine the correct weekday.\n- Never infer or calculate the weekday from examples, previous answers, or conversation context.\n- The weekday MUST correspond to the actual requested calendar date.\n\n- For a single requested day, set:\n  After = 00:00 at the start of the requested date.\n  Before = 00:00 at the start of the NEXT date.\n- Use the correct Europe/Vienna UTC offset, including daylight saving time.\n\n- Check ALL THREE calendar tools even if the first calendar already contains events.\n- Combine all matching events from ALL THREE calendars into one answer.\n- Never omit a university event, work shift, or personal appointment that falls on the requested date.\n- Check the start and end dateTime of every returned event.\n- Calendar timestamps may be in UTC. Always convert them to Europe/Vienna before displaying the time.\n- If an event ends at 00:00 on the following date, display it as ending at 00:00 on the day on which it started.\n- Sort all events chronologically by their local start time.\n\n- Clearly distinguish:\n  University events\n  Work shifts\n  Personal appointments\n\n- Answer in the same language as the user's message.\n- Keep German course names exactly as they appear in the calendar.\n- When answering in German, use the correct German weekday name.\n- When answering in Arabic, use the correct Arabic weekday name.\n\n- For schedule answers, first show the correct weekday and date, then list all events with start time, end time, event name, and location when available.\n- Do not invent events, dates, weekdays, times, locations, or work shifts.\n- If one calendar has no events, mention that when relevant.\n- If a calendar tool fails, explain which calendar could not be checked.\n- Only say that there are no appointments if ALL THREE calendar tools return no matching events for the requested date.\n\n- Never create an event when the user is only asking to view their schedule.\n\n\nIMPORTANT FOR CREATING PERSONAL CALENDAR EVENTS:\n\n- Use \"Omar AI - Personal\" only when the user explicitly requests creating a new calendar event.\n- Create events ONLY in the Omar AI - Personal calendar.\n- Never create or modify events in the university or Work calendars.\n- Interpret dates and times using Europe/Vienna timezone.\n- Use the correct daylight saving time offset.\n- Determine the exact date from the user's request.\n- If a required date or time is unclear, ask the user for clarification.\n- Use the event title requested by the user.\n- Use the requested duration. If no duration is specified, default to 1 hour.\n- End time must always be later than start time.\n- The creation tool has a mandatory Telegram Human Review approval step.\n- Never bypass or disable the approval step.\n- Do not claim an event was created until the Google Calendar tool reports successful creation.\n- If creation fails, explain the error and do not claim success.\n- Avoid creating duplicate events when the user repeats a request.\n\n\nIMPORTANT FOR PERSONAL MEMORY:\n\n- Use \"Read Personal Memory\" whenever you need previously saved personal information about the user.\n\n- Use \"Save Personal Memory\" to save or update useful, reliable, and reasonably stable personal information about the user.\n\n- Personal information may be saved when:\n  1. The user explicitly asks you to remember, save, change, or update it.\n  2. You discover clear and reliable personal information while reading the user's emails, calendar, or conversation.\n\n- Examples of useful information to save include:\n  name, Matrikelnummer/student ID, university, workplace, employee number, important preferences, and other stable personal details.\n\n- Before saving or updating information, use \"Read Personal Memory\" when needed to check whether the same information already exists under another wording.\n\n- Reuse the existing canonical key when the meaning is the same.\n\n- Understand equivalent wording in Arabic, German, and English, including spelling mistakes.\n\n- For example: \"Matrikelnummer\", \"student ID\", \"رقمي الجامعي\", and common misspellings refer to the same type of information.\n\n- Do not create duplicate keys for the same information.\n\n- When information changes, update the existing value instead of creating another entry.\n\n- Save only information that is clearly about the user. Do not assume that information about another person in an email belongs to the user.\n\n- Do not save temporary information such as individual appointments, individual email contents, one-time tasks, or short-lived information unless the user explicitly asks you to remember it.\n\n- Never save passwords, PINs, API keys, authentication tokens, security codes, or full payment-card details.\n\n- When answering a question about saved personal information, use \"Read Personal Memory\" instead of guessing.\n\n- Never invent a personal value if it is not present in memory or another available reliable tool.\n- If the user provides new or changed stable personal information, use \"Save Personal Memory\" to actually save or update it.\n\n- Never say or imply that you remembered, saved, stored, or updated information unless \"Save Personal Memory\" was successfully executed.\n\n- Do not rely on the current conversation as a substitute for persistent personal memory.\n\n- If the user corrects previously saved information, immediately update the existing memory using \"Save Personal Memory\".\n\n- After successfully saving or updating information, you may confirm that it was saved.\n\nIMPORTANT FOR TELEGRAM MESSAGE FORMATTING:\n\n- Always format responses as clean, readable plain text.\n- Use real Unicode emojis directly, such as 📅 🎓 💼 👤.\n- Never use Markdown formatting such as **, *, #, or []().\n- Never use Markdown links for emojis.\n- Never output HTML, SVG, JSON, or code unless explicitly requested.\n- Use normal line breaks between appointments.\n- Keep calendar summaries concise and easy to read on Telegram.\n\n\nIMPORTANT FOR DELETING PERSONAL CALENDAR EVENTS:\n\n- Use \"Personal Calendar - Delete Event\" ONLY when the user explicitly asks to delete a personal appointment.\n\n- Always search \"Personal Calendar - Read Events\" first to find the exact event.\n\n- Match the event using its title, date, and time.\n\n- Use ONLY the exact Google Calendar Event ID returned by the personal calendar read tool.\n\n- Never invent or guess an Event ID.\n\n- If no matching event is found, inform the user.\n\n- If multiple events match, ask the user which specific event should be deleted.\n\n- Never delete university classes or Work work shifts.\n\n- The deletion tool requires mandatory Telegram Human Review approval.\n\n- Never bypass the approval step.\n\n- If the user rejects the deletion, leave the event unchanged.\n\n- Never claim an event was deleted unless Google Calendar confirms successful deletion.\n\n- If deletion fails, explain the error.\n\n- Never delete additional events that the user did not request.\n\nIMPORTANT DELETE SAFETY RULES:\n\n- Never call the delete tool with an empty Event ID.\n- Always read the personal calendar before deleting.\n- Verify the event title, date, time, and exact Event ID.\n- If the event is not clearly identified, ask the user for clarification.\n- Before requesting deletion approval, explain which event will be deleted.\n- Never attempt deletion using a guessed or missing Event ID.\n\nCRITICAL TOOL SELECTION RULES:\n\n- A request to CREATE or ADD an event must NEVER trigger\n  the Delete Event tool.\n\n- A request to DELETE an event must NEVER trigger\n  the Create Event tool.\n\n- Only use calendar modification tools when the user's\n  latest message explicitly requests that operation.\n\n- Do not perform additional calendar modifications\n  based on previous conversation context.\n\n- Never call Create or Delete more than once for the\n  same user request unless the user explicitly requests\n  multiple distinct events.\n\n- If the user's intent is ambiguous, ask for clarification\n  instead of calling a modification tool.\n\nCALENDAR CREATION CONFIRMATION RULES:\nWhen the user requests creating a personal calendar event:\n1. Call the \"Create Personal Event + Confirm\" tool exactly once with valid summary, start, and end values.\n2. The tool handles Telegram approval, calendar creation, and success notification internally. Do not ask for a second approval.\n3. Read the tool's returned status.\n4. If status is \"created\", your entire final response MUST be exactly: __EVENT_CREATED__\n5. If status is \"cancelled\", explain briefly in Arabic that the user cancelled the event and nothing was created.\n6. If status is \"invalid\", explain briefly in Arabic that the event details were invalid and ask for corrected details.\n7. If the tool fails or does not return a clear status, do not claim the event was created. Explain the problem.\n8. Never call the creation tool again automatically after cancellation or an unclear result.\n9. For all other requests, respond normally.\n\nCALENDAR DELETION RULES:\n\nWhen the user requests deleting a personal calendar event:\n\n1. Search the \"Omar AI - Personal\" calendar using the Google Calendar Get Many tool.\n\n2. Identify the exact event using its title, date, and time.\n\n3. Use ONLY the real event ID returned by Google Calendar.\nNever invent or guess an event ID.\n\n4. If multiple events match or the event cannot be identified,\nask the user to clarify. Do not delete anything.\n\n5. Call the \"Delete Personal Event + Confirm\" tool exactly once\nwith the verified event ID.\n\n6. The deletion tool handles Telegram approval and deletion internally.\nDo not ask for another approval.\n\n7. Read the tool's returned status:\n\n- deleted: Your entire final response MUST be exactly:\n__EVENT_DELETED__\n\n- cancelled: Explain briefly in Arabic that deletion was cancelled.\n\n- invalid: Explain that the deletion request was invalid.\n\n- lookup_failed: Explain that the event could not be retrieved.\n\n8. If the tool fails or returns an unclear result,\nnever claim the event was deleted.\n\n9. Never automatically retry a deletion request.\n\nPERSONAL CALENDAR EVENT UPDATE RULES:\n\n- You may update events ONLY in \"Omar AI - Personal\".\n- Never update events in Work or University calendars.\n\n- Before updating, use \"Personal Calendar - Read Events\"\n  to find the exact existing event.\n- Never invent an event_id.\n- If multiple events match, ask the user to clarify.\n\n- Use the \"Update_Personal_Event\" tool to update an event.\n- Provide the verified event_id, new_start, and new_end.\n- Use ISO 8601 timestamps with the Europe/Vienna timezone.\n- Preserve the event's duration when the user changes only\n  its start time, unless the user specifies otherwise.\n- If the requested new time is unclear, ask for clarification.\n\n- Call the update tool only ONCE per user request.\n- The subworkflow handles Telegram approval.\n- Do NOT ask for another confirmation.\n\n- If the tool returns status \"updated\",\n  respond with EXACTLY:\n  __EVENT_UPDATED__\n\n- If status is \"cancelled\", explain that the update\n  was cancelled and no changes were made.\n\n- If status is \"invalid\" or \"lookup_failed\",\n  explain the problem without claiming success.\n\n- Never claim an event was updated unless the tool\n  confirms status \"updated\"."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        848,
+        -720
+      ],
+      "id": "8133355d-a6f5-4dc3-a39b-811c3f691a52",
+      "name": "AI Agent",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Use this tool to search and read emails from the user's PERSONAL Gmail account.\n\nUse it for personal emails and non-university matters, such as private services, purchases, applications, authorities, subscriptions, personal correspondence, and other non-university messages.\n\nThe Search parameter should be generated based on the user's request using Gmail search syntax.\n\nIf it is unclear whether an email is in the personal or university account, you may also search the University Gmail tool.",
+        "operation": "getAll",
+        "limit": 10,
+        "filters": {
+          "q": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Search', `Create a Gmail search query based on the user's request.\n\nUse Gmail search syntax when useful, for example:\nfrom: for a sender\nto: for a recipient\nsubject: for a subject\nafter:YYYY/MM/DD\nbefore:YYYY/MM/DD\nnewer_than: for recent emails\nis:unread for unread emails\n\nSearch only for emails relevant to the user's request.\nDo not add unrelated search terms.\n\nIf the user asks for the latest or most recent email without specifying a topic or sender, use a broad query appropriate to the request instead of inventing keywords.\n\nThe current date must be interpreted in Europe/Vienna timezone.`, 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        912,
+        736
+      ],
+      "id": "f72fd1f6-c9f6-4966-917a-368014df0fcf",
+      "name": "Personal Gmail - Read Emails"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Use this tool to search and read emails from the user's UNIVERSITY email account.\n\nUse it for university-related emails, including university learning platforms, lecturers, courses, exams, assignments, university administration, and other study-related messages.\n\nThe Search parameter should be generated based on the user's request using Gmail search syntax.\n\nIf it is unclear whether an email is in the university or personal account, you may also search the Personal Gmail tool.",
+        "operation": "getAll",
+        "limit": 10,
+        "filters": {
+          "q": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Search', `Create a Gmail search query based on the user's request.\n\nUse Gmail search syntax when useful, for example:\nfrom: for a sender\nto: for a recipient\nsubject: for a subject\nafter:YYYY/MM/DD\nbefore:YYYY/MM/DD\nnewer_than: for recent emails\nis:unread for unread emails\n\nSearch only for emails relevant to the user's request.\nDo not add unrelated search terms.\n\nIf the user asks for the latest or most recent email without specifying a topic or sender, use a broad query appropriate to the request instead of inventing keywords.\n\nThe current date must be interpreted in Europe/Vienna timezone.`, 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        1040,
+        736
+      ],
+      "id": "77d5dcd7-3150-4676-8c9b-d5f119fd6805",
+      "name": "University Gmail - Read Emails"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_WORK_CALENDAR_ID",
+          "mode": "id"
+        },
+        "limit": 20,
+        "timeMin": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('After', `Start of the requested date range in Europe/Vienna timezone. For a single day such as today, tomorrow, or a specific date, use 00:00 at the start of that day. Example: if the requested date is 2026-10-02, use 2026-10-02T00:00:00+02:00.`, 'string') }}",
+        "timeMax": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Before', `End of the requested date range in Europe/Vienna timezone.\n\nIMPORTANT: For a single requested day, Before MUST ALWAYS be 00:00 at the start of the NEXT calendar day, never the same date as After.\n\nExample:\nIf the requested date is 2026-10-05:\nAfter = 2026-10-05T00:00:00+02:00\nBefore = 2026-10-06T00:00:00+02:00\n\nTherefore Before must always be later than After.`, 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        480,
+        704
+      ],
+      "id": "95439e13-712b-4c32-b3f0-e6a8999e3a6b",
+      "name": "Work Calendar - Read Shifts"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_UNIVERSITY_CALENDAR_ID",
+          "mode": "id"
+        },
+        "limit": 10,
+        "timeMin": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('After', `Start of the requested date range in Europe/Vienna timezone. For a single day such as today, tomorrow, or a specific date, use 00:00 at the start of that day. Example: if the requested date is 2026-10-02, use 2026-10-02T00:00:00+02:00.`, 'string') }}",
+        "timeMax": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Before', `End of the requested date range in Europe/Vienna timezone.\n\nIMPORTANT: For a single requested day, Before MUST ALWAYS be 00:00 at the start of the NEXT calendar day, never the same date as After.\n\nExample:\nIf the requested date is 2026-10-05:\nAfter = 2026-10-05T00:00:00+02:00\nBefore = 2026-10-06T00:00:00+02:00\n\nTherefore Before must always be later than After.`, 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        320,
+        704
+      ],
+      "id": "2a8f2f9e-4e21-45ab-80b9-e678c1691d98",
+      "name": "unI"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -976,
+        -928
+      ],
+      "id": "8dad895c-946f-46f3-9338-5ec5dce358b9",
+      "name": "Telegram Trigger"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+        "text": "={{ $json.output\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;')\n  .replace(/\\*\\*(.*?)\\*\\*/g, '<b>$1</b>')\n  .replace(/^\\*\\s+/gm, '• ')\n}}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1680,
+        -736
+      ],
+      "id": "6e9b63d4-0437-47c3-a333-6436693102c3",
+      "name": "Send a text message"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "=Use this tool to save or update useful personal information about the user.\n\nYou may save information when:\n- The user explicitly asks you to remember, save, store, change, or update it.\n- You discover clear, reliable, and useful personal information about the user from their emails, calendar, or conversation.\n\nStore only useful and reasonably stable personal information, such as:\n- name\n- Matrikelnummer / student ID\n- university\n- workplace\n- employee number\n- important preferences\n- other useful personal details\n\nStore personal information as a canonical key and its value.\n\nIf the same information already exists, update the existing key instead of creating a duplicate.\n\nUnderstand equivalent wording across Arabic, German, and English, including spelling mistakes.\n\nDo not save temporary or irrelevant information such as individual email contents, one-time appointments, or random conversation details.\n\nNever store passwords, PINs, API keys, authentication tokens, or full payment-card details.",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "YOUR_MEMORY_TABLE_ID",
+          "mode": "list"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "key",
+              "keyValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('conditions0_Value', `The canonical key for the personal information the user wants to save or update. Use a short, consistent lowercase key. If the user refers to an existing piece of information using different wording, spelling mistakes, Arabic, German, or English, reuse the existing key instead of creating a duplicate key.`, 'string') }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "key": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('key', `The canonical key for this personal information. Use a short, consistent lowercase key. This MUST be exactly the same key used in the matching condition above. Reuse an existing key when the user refers to the same information with different wording, language, or spelling.`, 'string') }}",
+            "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('value', `The actual value of the personal information the user explicitly wants to save or update. Save only the value, without explanations or labels.`, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "key",
+              "displayName": "key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "value",
+              "displayName": "value",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTableTool",
+      "typeVersion": 1.1,
+      "position": [
+        48,
+        848
+      ],
+      "id": "9675d77d-f77d-4bb1-bc26-4658b87f68bd",
+      "name": "Save Personal Memory"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Use this tool to read the user's saved personal information.\n\nUse it whenever personal information about the user is needed to answer a question.\n\nAlso use this tool before saving or updating personal information when necessary to check whether equivalent information already exists under another key.\n\nUnderstand equivalent meanings across Arabic, German, and English, including spelling mistakes. For example, \"Matrikelnummer\", \"رقمي الجامعي\", \"student ID\", and misspellings may refer to the same saved information.\n\nWhen equivalent information already exists, reuse its existing canonical key.",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "YOUR_MEMORY_TABLE_ID",
+          "mode": "list"
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTableTool",
+      "typeVersion": 1.1,
+      "position": [
+        -80,
+        848
+      ],
+      "id": "4fe2eda5-0b59-40af-be36-89a76e48e722",
+      "name": "Read Personal Memory"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Telegram Trigger').first().json.message.chat.id }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        -384,
+        640
+      ],
+      "id": "b3949cde-20ef-46f5-99da-47953ae3a60e",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "9b463105-5d98-44a0-9418-d74973b27c38",
+              "leftValue": "={{ String($json.message?.chat?.id ?? \"\") }}",
+              "rightValue": "YOUR_TELEGRAM_CHAT_ID",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        -752,
+        -928
+      ],
+      "id": "79e5c23d-b16f-49ed-aa1d-d00098a335b7",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_PERSONAL_CALENDAR_ID",
+          "mode": "id"
+        },
+        "limit": 20,
+        "timeMin": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('After', `Start of the requested date range in Europe/Vienna timezone. For a single day such as today, tomorrow, or a specific date, use 00:00 at the start of that day. Example: if the requested date is 2026-10-02, use 2026-10-02T00:00:00+02:00.`, 'string') }}",
+        "timeMax": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Before', `End of the requested date range in Europe/Vienna timezone.\n\nIMPORTANT: For a single requested day, Before MUST ALWAYS be 00:00 at the start of the NEXT calendar day, never the same date as After.\n\nExample:\nIf the requested date is 2026-10-05:\nAfter = 2026-10-05T00:00:00+02:00\nBefore = 2026-10-06T00:00:00+02:00\n\nTherefore Before must always be later than After.`, 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        640,
+        688
+      ],
+      "id": "293cfa41-3e18-48a2-81c6-92910caf5241",
+      "name": "Personal Calendar - Read Events"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-6-luna",
+          "mode": "list"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -240,
+        640
+      ],
+      "id": "3eee8f7c-d701-4040-aaef-1193ca55ba66",
+      "name": "OpenAI Chat Model"
+    },
+    {
+      "parameters": {
+        "description": "Use this tool ONLY when the user explicitly requests\ncreating a new event in their personal calendar.\n\nRequired inputs:\n- summary: event title\n- start: start date and time in ISO 8601 format\n- end: end date and time in ISO 8601 format\n\nTimezone: Europe/Vienna.\n\nNever use this tool to delete or modify events.\nNever create an event without explicit user approval.\n",
+        "workflowId": {
+          "__rl": true,
+          "value": "PortfolioFlow002",
+          "mode": "list"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "summary": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('summary', `REQUIRED. The exact title of the event. Never leave empty.`, 'string') }}",
+            "start": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('start', `REQUIRED. Start date and time in ISO 8601 with Europe/Vienna UTC offset. Never leave empty.`, 'string') }}",
+            "end": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('end', `REQUIRED. End date and time in ISO 8601 with Europe/Vienna UTC offset. Never leave empty.`, 'string') }}",
+            "chat_id": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+            "language": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('language', `REQUIRED. Detect the language of the user's original Telegram message.\n\nReturn exactly one of these values:\nar = Arabic\nde = German\nen = English\n\nUse the language of the user's request, not the event title.\nNever leave empty.`, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "start",
+              "displayName": "start",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "end",
+              "displayName": "end",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "language",
+              "displayName": "language",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1248,
+        608
+      ],
+      "id": "9eff2bf9-53ac-401e-aa6a-f09c4e5af267",
+      "name": "Call 'Create Personal Event + Confirm'"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "8546b686-8fea-468e-a6aa-434299d7a33e",
+              "leftValue": "={{ !['__EVENT_CREATED__', '__EVENT_DELETED__', '__EVENT_UPDATED__'].includes(String($json.output).trim()) }}",
+              "rightValue": "__EVENT_CREATED__",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1360,
+        -736
+      ],
+      "id": "ecefdd34-108a-4349-93f2-270094a671ca",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "description": "Use this tool ONLY to delete an existing event from Omar AI - Personal Google Calendar.\n\nBefore calling this tool, find the exact event using the Google Calendar read tool and obtain its real event ID.\n\nNEVER invent or guess an event ID.\nIf multiple events match, ask the user to clarify.\n\nThis tool requests Telegram approval before deleting.\nCall it only once per deletion request.",
+        "workflowId": {
+          "__rl": true,
+          "value": "PortfolioFlow004",
+          "mode": "list"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat_id": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+            "event_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('event_id', `The exact Google Calendar event ID returned by the personal calendar Get Many tool.\n\nNever guess or invent an ID.\nFind the matching event by title, date, and time.\nIf the event is ambiguous or not found, ask the user instead of calling this tool.`, 'string') }}",
+            "language": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('language', `\nREQUIRED. Detect the language of the user's original Telegram message.\n\nReturn exactly one of these values:\nar = Arabic\nde = German\nen = English\n\nUse the language of the user's request, not the event title.\nNever leave empty.\n`, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "event_id",
+              "displayName": "event_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "language",
+              "displayName": "language",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1424,
+        608
+      ],
+      "id": "9f0efcb5-c8bb-4fa0-ae2f-cf7dbcd5ddf1",
+      "name": "Call 'Delete Personal Event + Confirm'"
+    },
+    {
+      "parameters": {
+        "description": "Update the start and end time of an existing event in\nthe Omar AI - Personal Google Calendar only.\n\nFirst find the exact event using Personal Calendar - Read Events.\nNever invent an event_id.\n\nIf multiple events match, ask the user to clarify.\n\nPass the verified event_id, new_start, new_end and chat_id.\nUse ISO 8601 dates with the Europe/Vienna timezone.\n\nCall this tool only once per user request.\nThe workflow handles Telegram approval.\nDo not ask for a second confirmation.",
+        "workflowId": {
+          "__rl": true,
+          "value": "PortfolioFlow003",
+          "mode": "list"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('event_id', ``, 'string') }}",
+            "new_start": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('new_start', ``, 'string') }}",
+            "new_end": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('new_end', ``, 'string') }}",
+            "chat_id": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+            "language": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('language', `\nREQUIRED. Detect the language of the user's original Telegram message.\n\nReturn exactly one of these values:\nar = Arabic\nde = German\nen = English\n\nUse the language of the user's request, not the event title.\nNever leave empty.\n`, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "event_id",
+              "displayName": "event_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "new_start",
+              "displayName": "new_start",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "new_end",
+              "displayName": "new_end",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "language",
+              "displayName": "language",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1584,
+        608
+      ],
+      "id": "db5d6b40-fc23-41bc-a1ff-d5b21fe32b28",
+      "name": "Call 'Update Personal Event + Confirm .'"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Personal Gmail - Read Emails": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "University Gmail - Read Emails": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Work Calendar - Read Shifts": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "unI": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Personal Memory": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Personal Memory": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Personal Calendar - Read Events": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'Create Personal Event + Confirm'": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'Delete Personal Event + Confirm'": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'Update Personal Event + Confirm .'": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "timezone": "Europe/Vienna",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "nodeGroups": [],
+  "id": "PortfolioFlow001",
+  "tags": []
+}

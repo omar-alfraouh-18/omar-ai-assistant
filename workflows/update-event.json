@@ -1,0 +1,398 @@
+{
+  "name": "Update Personal Event + Confirm .",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "event_id"
+            },
+            {
+              "name": "new_start"
+            },
+            {
+              "name": "new_end"
+            },
+            {
+              "name": "chat_id"
+            },
+            {
+              "name": "language"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -48,
+        -80
+      ],
+      "id": "0a664702-4ef5-4475-b23a-d8997937660a",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_PERSONAL_CALENDAR_ID",
+          "mode": "id"
+        },
+        "eventId": "={{ $json.event_id }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        448,
+        -144
+      ],
+      "id": "ea0ea467-efd1-4fb4-94f2-72f61d0882fa",
+      "name": "Get an event",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "={{ $('When Executed by Another Workflow').first().json.chat_id }}",
+        "message": "=\n{{ (() => {\n  const input = $('When Executed by Another Workflow').first().json;\n  const event = $('Get an event').first().json;\n\n  const lang = input.language || 'en';\n  const title = event.summary || 'Untitled';\n\n  const formatTime = (value) =>\n    DateTime.fromISO(value)\n      .setZone('Europe/Vienna')\n      .toFormat('dd.MM.yyyy HH:mm');\n\n  const oldStart = formatTime(event.start.dateTime);\n  const oldEnd = formatTime(event.end.dateTime);\n  const newStart = formatTime(input.new_start);\n  const newEnd = formatTime(input.new_end);\n\n  if (lang === 'ar') {\n    return `✏️ طلب تعديل موعد\n\n📌 الموعد: ${title}\n\n📅 الوقت القديم:\nمن: ${oldStart}\nإلى: ${oldEnd}\n\n🆕 الوقت الجديد:\nمن: ${newStart}\nإلى: ${newEnd}\n\n⚠️ هل توافق على تعديل هذا الموعد في تقويمك الشخصي؟`;\n  }\n\n  if (lang === 'de') {\n    return `✏️ Termin ändern\n\n📌 Termin: ${title}\n\n📅 Bisherige Zeit:\nVon: ${oldStart}\nBis: ${oldEnd}\n\n🆕 Neue Zeit:\nVon: ${newStart}\nBis: ${newEnd}\n\n⚠️ Möchtest du diese Änderung in deinem persönlichen Kalender bestätigen?`;\n  }\n\n  return `✏️ Update Event\n\n📌 Event: ${title}\n\n📅 Previous time:\nFrom: ${oldStart}\nTo: ${oldEnd}\n\n🆕 New time:\nFrom: ${newStart}\nTo: ${newEnd}\n\n⚠️ Do you want to confirm this change in your personal calendar?`;\n})() }}\n",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "=\n{{ $('When Executed by Another Workflow').first().json.language === 'ar'\n  ? '✅ تأكيد التعديل'\n  : $('When Executed by Another Workflow').first().json.language === 'de'\n  ? '✅ Änderung bestätigen'\n  : '✅ Confirm update' }}\n",
+            "disapproveLabel": "=\n{{ $('When Executed by Another Workflow').first().json.language === 'ar'\n  ? '❌ إلغاء التعديل'\n  : $('When Executed by Another Workflow').first().json.language === 'de'\n  ? '❌ Änderung abbrechen'\n  : '❌ Cancel update' }}\n"
+          }
+        },
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        -240
+      ],
+      "id": "0bb6b0e4-9697-4f27-ad2e-94998f072c91",
+      "name": "Send message and wait for response"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "d2694a7f-6cfe-482c-828f-9fcda6841f93",
+              "leftValue": "={{\n  String($json.chat_id) === 'YOUR_TELEGRAM_CHAT_ID' &&\n  String($json.event_id || '').trim() !== '' &&\n  DateTime.fromISO($json.new_start || '').isValid &&\n  DateTime.fromISO($json.new_end || '').isValid &&\n  DateTime.fromISO($json.new_start).toMillis() <\n  DateTime.fromISO($json.new_end).toMillis()\n}}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        176,
+        -80
+      ],
+      "id": "52babb2a-8b31-4ba1-a226-e325e77d5014",
+      "name": "Validate Update Input"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "c6960e7c-e825-4520-bcb2-29ce1f9c0c29",
+              "leftValue": "={{ $json.data?.approved === true || $json.approved === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        944,
+        -240
+      ],
+      "id": "9a77489c-581d-4d96-a803-060ac95d7e49",
+      "name": "Check Update Approval"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d0e7bef5-371d-414d-941d-25256057a2ff",
+              "name": "status",
+              "value": "cancelled",
+              "type": "string"
+            },
+            {
+              "id": "2aa96ae9-9faf-4ab8-b638-33990ee1324b",
+              "name": "message",
+              "value": "User rejected the update. No changes were made to the calendar event.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1152,
+        -80
+      ],
+      "id": "9c34d0ea-0361-4c70-a648-6a2b10550ed4",
+      "name": "Update Cancelled"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5b2a61d1-466d-4dc6-a6e4-16da7c28c897",
+              "name": "status",
+              "value": "lookup_failed",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        -48
+      ],
+      "id": "97794e65-c394-43b8-8c1b-3da500109af3",
+      "name": "Update Lookup Failed"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1bd775a-6faf-48a6-ba2c-3b1e973c1e25",
+              "name": "status",
+              "value": "invalid",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        400,
+        16
+      ],
+      "id": "11e946c0-2a86-4a22-8755-eaa629830a4e",
+      "name": "Update Invalid Input"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_PERSONAL_CALENDAR_ID",
+          "mode": "id"
+        },
+        "eventId": "={{ $('When Executed by Another Workflow').first().json.event_id }}",
+        "useDefaultReminders": false,
+        "updateFields": {
+          "end": "={{ $('When Executed by Another Workflow').first().json.new_end }}",
+          "start": "={{ $('When Executed by Another Workflow').first().json.new_start }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        1168,
+        -336
+      ],
+      "id": "410867ad-2037-4cc2-a1f3-305d8966d9e2",
+      "name": "Update an event"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('When Executed by Another Workflow').first().json.chat_id }}",
+        "text": "=\n{{ (() => {\n  const lang = $('When Executed by Another Workflow').first().json.language || 'en';\n\n  const title = $json.summary || 'Untitled';\n\n  const date = DateTime.fromISO($json.start.dateTime)\n    .setZone('Europe/Vienna')\n    .toFormat('dd.MM.yyyy');\n\n  const start = DateTime.fromISO($json.start.dateTime)\n    .setZone('Europe/Vienna')\n    .toFormat('HH:mm');\n\n  const end = DateTime.fromISO($json.end.dateTime)\n    .setZone('Europe/Vienna')\n    .toFormat('HH:mm');\n\n  if (lang === 'ar') {\n    return `✅ تم تعديل الموعد بنجاح!\n\n📝 الموعد: ${title}\n📅 التاريخ الجديد: ${date}\n🕒 من: ${start}\n🕒 إلى: ${end}\n\n📌 تم حفظ التعديل في Google Calendar.`;\n  }\n\n  if (lang === 'de') {\n    return `✅ Termin erfolgreich geändert!\n\n📝 Termin: ${title}\n📅 Neues Datum: ${date}\n🕒 Von: ${start}\n🕒 Bis: ${end}\n\n📌 Die Änderung wurde in Google Calendar gespeichert.`;\n  }\n\n  return `✅ Event updated successfully!\n\n📝 Event: ${title}\n📅 New date: ${date}\n🕒 From: ${start}\n🕒 To: ${end}\n\n📌 The changes were saved in Google Calendar.`;\n})() }}\n",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1392,
+        -336
+      ],
+      "id": "632eac39-f8b8-4308-aa29-c648b4f2a14d",
+      "name": "Send a text message"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "81122ad2-6aff-45ac-ab58-b9d0e4f5c557",
+              "name": "status",
+              "value": "updated",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1568,
+        -336
+      ],
+      "id": "e90b7b34-5943-4cb1-9347-4ba1f4fcd325",
+      "name": "Update Success"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Validate Update Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get an event": {
+      "main": [
+        [
+          {
+            "node": "Send message and wait for response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Lookup Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message and wait for response": {
+      "main": [
+        [
+          {
+            "node": "Check Update Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Update Input": {
+      "main": [
+        [
+          {
+            "node": "Get an event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Invalid Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Update Approval": {
+      "main": [
+        [
+          {
+            "node": "Update an event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Cancelled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update an event": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message": {
+      "main": [
+        [
+          {
+            "node": "Update Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "id": "PortfolioFlow003",
+  "tags": []
+}
